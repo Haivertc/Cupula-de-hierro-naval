@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cúpula de Hierro Naval — Consola de Simulación Táctica</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="4.5"></circle>
+          <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+          <path d="M12 12l6.2-6.2"></path>
+        </svg>
+        <div class="brand-text">
+          <h1>Cúpula de Hierro Naval</h1>
+          <span class="brand-code">CMS-SHORAD // SIM-6DOF</span>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="Módulos de simulación">
+        <button type="button" class="tab-btn is-active" id="tab-btn-realtime" role="tab" aria-selected="true" aria-controls="tab-realtime" data-tab="realtime">
+          Simulación en Tiempo Real
+        </button>
+        <button type="button" class="tab-btn" id="tab-btn-validation" role="tab" aria-selected="false" aria-controls="tab-validation" data-tab="validation">
+          Validación Determinística
+        </button>
+        <button type="button" class="tab-btn" id="tab-btn-montecarlo" role="tab" aria-selected="false" aria-controls="tab-montecarlo" data-tab="montecarlo">
+          Experimento Monte Carlo
+        </button>
+      </nav>
+
+      <div class="system-meta">
+        <span class="meta-chip" id="header-mode-badge">ESTOCÁSTICO</span>
+        <span class="meta-clock tabular" id="sim-time">t = 0.00 s</span>
+        <span class="status-badge status-idle" id="sim-status">EN ESPERA</span>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="tab-panel is-active" id="tab-realtime" role="tabpanel" aria-labelledby="tab-btn-realtime">
+        <div class="realtime-layout">
+          <div class="tactical-workspace">
+            <div class="panel-card canvas-card">
+              <div class="canvas-toolbar">
+                <div class="control-actions" role="group" aria-label="Controles de ejecución">
+                  <button type="button" class="btn btn-primary" id="btn-start">
+                    <svg class="btn-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                      <path d="M4 2.8v10.4L13 8 4 2.8z"></path>
+                    </svg>
+                    Iniciar
+                  </button>
+                  <button type="button" class="btn" id="btn-pause" disabled>
+                    <svg class="btn-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                      <rect x="3.5" y="3" width="3" height="10" rx="0.5"></rect>
+                      <rect x="9.5" y="3" width="3" height="10" rx="0.5"></rect>
+                    </svg>
+                    Pausar
+                  </button>
+                  <button type="button" class="btn" id="btn-step">
+                    <svg class="btn-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                      <path d="M3 3.2v9.6L10.2 8 3 3.2z"></path>
+                      <rect x="11.2" y="3" width="2" height="10" rx="0.5"></rect>
+                    </svg>
+                    Paso (+Δt)
+                  </button>
+                  <button type="button" class="btn btn-danger-outline" id="btn-reset">
+                    <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2.5 8a5.5 5.5 0 1 0 1.4-3.7L2.5 5.8"></path>
+                      <path d="M2.5 2.5v3.3h3.3"></path>
+                    </svg>
+                    Reiniciar
+                  </button>
+                </div>
+
+                <div class="speed-control" role="radiogroup" aria-label="Velocidad de simulación">
+                  <span class="speed-label">Velocidad</span>
+                  <div class="segmented-group" id="speed-selector">
+                    <button type="button" class="seg-btn is-active" data-speed="1" aria-checked="true" role="radio">1x</button>
+                    <button type="button" class="seg-btn" data-speed="2" aria-checked="false" role="radio">2x</button>
+                    <button type="button" class="seg-btn" data-speed="5" aria-checked="false" role="radio">5x</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="canvas-viewport">
+                <canvas id="tactical-canvas" aria-label="Pantalla táctica naval en tiempo real"></canvas>
+                <div class="canvas-hud-top-left">
+                  <span class="hud-tag" id="hud-view-info">PERFIL VERTICAL / RANGO TÁCTICO</span>
+                  <span class="hud-tag tabular" id="hud-radar-sweep">AZ: 000°</span>
+                </div>
+                <div class="canvas-hud-bottom-left" aria-label="Leyenda táctica">
+                  <span class="legend-item"><i class="swatch swatch-ship"></i>Buque</span>
+                  <span class="legend-item"><i class="swatch swatch-ballistic"></i>Amenaza Balística</span>
+                  <span class="legend-item"><i class="swatch swatch-skimmer"></i>Rasante</span>
+                  <span class="legend-item"><i class="swatch swatch-decoy"></i>Señuelo / Inocua</span>
+                  <span class="legend-item"><i class="swatch swatch-interceptor"></i>Interceptor</span>
+                </div>
+                <div class="canvas-hud-bottom-right tabular" id="hud-coordinates">
+                  X: 0 m | Z: 0 m
+                </div>
+              </div>
+            </div>
+
+            <div class="telemetry-deck">
+              <div class="kpi-strip" aria-label="Resumen telemétrico">
+                <div class="kpi-cell">
+                  <span class="kpi-label">Amenazas Activas</span>
+                  <span class="kpi-value tabular" id="kpi-active-threats">0 / 10</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-label">Interceptadas</span>
+                  <span class="kpi-value tabular text-ok" id="kpi-intercepted">0</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-label">Impactos Buque</span>
+                  <span class="kpi-value tabular text-hostile" id="kpi-hits">0</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-label">Inocuas / Fuera</span>
+                  <span class="kpi-value tabular text-muted" id="kpi-ignored">0</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-label">Interceptores</span>
+                  <span class="kpi-value tabular text-cyan" id="kpi-interceptors">24 / 24</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-label">Canales Rastreo</span>
+                  <span class="kpi-value tabular" id="kpi-tracks">0 / 12</span>
+                </div>
+              </div>
+
+              <div class="telemetry-split">
+                <div class="panel-card telemetry-table-card">
+                  <div class="card-header">
+                    <h2>Estado de Amenazas y Pistas Radar</h2>
+                    <span class="card-meta tabular" id="telemetry-track-count">0 pistas</span>
+                  </div>
+                  <div class="table-scroll">
+                    <table class="data-table" id="telemetry-table">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>Tipo</th>
+                          <th>Estado</th>
+                          <th>Distancia</th>
+                          <th>Altitud</th>
+                          <th>Velocidad</th>
+                          <th>TTI</th>
+                          <th>Interceptor</th>
+                        </tr>
+                      </thead>
+                      <tbody id="threat-tbody">
+                        <tr>
+                          <td colspan="8" class="empty-cell">Presione Iniciar para lanzar la simulación táctica.</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="panel-card telemetry-log-card">
+                  <div class="card-header">
+                    <h2>Bitácora Control de Fuego</h2>
+                    <button type="button" class="btn-link" id="btn-clear-log">Limpiar</button>
+                  </div>
+                  <div class="log-scroll">
+                    <ul class="event-log" id="event-log">
+                      <li class="log-entry log-info"><span class="log-time tabular">00.00s</span> Consola lista. Parámetros cargados.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="panel-card params-sidebar" aria-label="Parámetros editables de simulación">
+            <div class="card-header params-header">
+              <h2>Parámetros del Sistema</h2>
+              <button type="button" class="btn-link" id="btn-reset-params">Restablecer</button>
+            </div>
+
+            <div class="params-scroll">
+              <details open class="param-group">
+                <summary class="param-group-title">Modo y Ambiente</summary>
+                <div class="param-group-body">
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-mode">Modo de ejecución</label>
+                    </div>
+                    <select id="param-mode" data-param="mode" class="form-select">
+                      <option value="stochastic" selected>Estocástico</option>
+                      <option value="deterministic">Determinístico</option>
+                    </select>
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-seed">Semilla <span class="math-sym">S₀</span></label>
+                      <button type="button" class="btn-inline" id="btn-random-seed" title="Generar semilla aleatoria">Aleatoria</button>
+                    </div>
+                    <input type="number" id="param-seed" data-param="seed" class="form-number tabular" value="12345" min="1" max="2147483647" step="1">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-dt">Paso <span class="math-sym">Δt</span> <span class="unit">(s)</span></label>
+                      <input type="number" id="param-dt" data-param="dt" class="form-number-compact tabular" value="0.05" min="0.005" max="0.2" step="0.005">
+                    </div>
+                    <input type="range" id="range-dt" data-sync="param-dt" class="form-range" value="0.05" min="0.005" max="0.2" step="0.005" aria-label="Deslizador paso temporal">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-g">Gravedad <span class="math-sym">g</span> <span class="unit">(m/s²)</span></label>
+                      <input type="number" id="param-g" data-param="g" class="form-number-compact tabular" value="9.80665" min="9.5" max="10.2" step="0.00005">
+                    </div>
+                    <input type="range" id="range-g" data-sync="param-g" class="form-range" value="9.80665" min="9.5" max="10.2" step="0.00005" aria-label="Deslizador gravedad">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-rho">Densidad aire <span class="math-sym">ρ</span> <span class="unit">(kg/m³)</span></label>
+                      <input type="number" id="param-rho" data-param="rho" class="form-number-compact tabular" value="1.225" min="0.5" max="1.6" step="0.005">
+                    </div>
+                    <input type="range" id="range-rho" data-sync="param-rho" class="form-range" value="1.225" min="0.5" max="1.6" step="0.005" aria-label="Deslizador densidad del aire">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-wind">Viento medio <span class="math-sym">μ_w</span> <span class="unit">(m/s)</span></label>
+                      <input type="number" id="param-wind" data-param="wind" class="form-number-compact tabular" value="5" min="-30" max="30" step="0.5">
+                    </div>
+                    <input type="range" id="range-wind" data-sync="param-wind" class="form-range" value="5" min="-30" max="30" step="0.5" aria-label="Deslizador viento medio">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-wave">Oleaje <span class="math-sym">σ_h</span> <span class="unit">(m)</span></label>
+                      <input type="number" id="param-wave" data-param="wave" class="form-number-compact tabular" value="1.5" min="0" max="6" step="0.1">
+                    </div>
+                    <input type="range" id="range-wave" data-sync="param-wave" class="form-range" value="1.5" min="0" max="6" step="0.1" aria-label="Deslizador oleaje">
+                  </div>
+                </div>
+              </details>
+
+              <details open class="param-group">
+                <summary class="param-group-title">Subsistema de Ataque</summary>
+                <div class="param-group-body">
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-na">Número de amenazas <span class="math-sym">Nₐ</span></label>
+                      <input type="number" id="param-na" data-param="na" class="form-number-compact tabular" value="10" min="1" max="40" step="1">
+                    </div>
+                    <input type="range" id="range-na" data-sync="param-na" class="form-range" value="10" min="1" max="40" step="1" aria-label="Deslizador número de amenazas">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-dta">Intervalo lanzamientos <span class="math-sym">Δtₐ</span> <span class="unit">(s)</span></label>
+                      <input type="number" id="param-dta" data-param="dta" class="form-number-compact tabular" value="1.5" min="0.2" max="10" step="0.1">
+                    </div>
+                    <input type="range" id="range-dta" data-sync="param-dta" class="form-range" value="1.5" min="0.2" max="10" step="0.1" aria-label="Deslizador intervalo entre lanzamientos">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-skimmer-ratio">Proporción rasantes</label>
+                      <input type="number" id="param-skimmer-ratio" data-param="skimmerRatio" class="form-number-compact tabular" value="0.5" min="0" max="1" step="0.05">
+                    </div>
+                    <input type="range" id="range-skimmer-ratio" data-sync="param-skimmer-ratio" class="form-range" value="0.5" min="0" max="1" step="0.05" aria-label="Deslizador proporción rasantes">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-decoy-ratio">Proporción señuelos / inocuas</label>
+                      <input type="number" id="param-decoy-ratio" data-param="decoyRatio" class="form-number-compact tabular" value="0.2" min="0" max="0.8" step="0.05">
+                    </div>
+                    <input type="range" id="range-decoy-ratio" data-sync="param-decoy-ratio" class="form-range" value="0.2" min="0" max="0.8" step="0.05" aria-label="Deslizador proporción señuelos">
+                  </div>
+                </div>
+              </details>
+
+              <details open class="param-group">
+                <summary class="param-group-title">Subsistema de Defensa</summary>
+                <div class="param-group-body">
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-lb">Eslora buque <span class="math-sym">L_b</span> <span class="unit">(m)</span></label>
+                      <input type="number" id="param-lb" data-param="lb" class="form-number-compact tabular" value="150" min="50" max="350" step="5">
+                    </div>
+                    <input type="range" id="range-lb" data-sync="param-lb" class="form-range" value="150" min="50" max="350" step="5" aria-label="Deslizador eslora del buque">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-hr">Altura antena <span class="math-sym">h_r</span> <span class="unit">(m)</span></label>
+                      <input type="number" id="param-hr" data-param="hr" class="form-number-compact tabular" value="25" min="5" max="60" step="1">
+                    </div>
+                    <input type="range" id="range-hr" data-sync="param-hr" class="form-range" value="25" min="5" max="60" step="1" aria-label="Deslizador altura antena">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-rmax">Alcance radar <span class="math-sym">R_max</span> <span class="unit">(m)</span></label>
+                      <input type="number" id="param-rmax" data-param="rmax" class="form-number-compact tabular" value="25000" min="5000" max="60000" step="500">
+                    </div>
+                    <input type="range" id="range-rmax" data-sync="param-rmax" class="form-range" value="25000" min="5000" max="60000" step="500" aria-label="Deslizador alcance radar">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-tscan">Periodo barrido <span class="math-sym">T_scan</span> <span class="unit">(s)</span></label>
+                      <input type="number" id="param-tscan" data-param="tscan" class="form-number-compact tabular" value="1.0" min="0.2" max="5.0" step="0.1">
+                    </div>
+                    <input type="range" id="range-tscan" data-sync="param-tscan" class="form-range" value="1.0" min="0.2" max="5.0" step="0.1" aria-label="Deslizador periodo barrido">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-kmax">Capacidad rastreo <span class="math-sym">K_max</span></label>
+                      <input type="number" id="param-kmax" data-param="kmax" class="form-number-compact tabular" value="12" min="1" max="40" step="1">
+                    </div>
+                    <input type="range" id="range-kmax" data-sync="param-kmax" class="form-range" value="12" min="1" max="40" step="1" aria-label="Deslizador capacidad rastreo">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-taufc">Latencia control fuego <span class="math-sym">τ_fc</span> <span class="unit">(s)</span></label>
+                      <input type="number" id="param-taufc" data-param="taufc" class="form-number-compact tabular" value="1.2" min="0.1" max="5.0" step="0.1">
+                    </div>
+                    <input type="range" id="range-taufc" data-sync="param-taufc" class="form-range" value="1.2" min="0.1" max="5.0" step="0.1" aria-label="Deslizador latencia control de fuego">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-ttimin">Umbral <span class="math-sym">TTI_min</span> <span class="unit">(s)</span></label>
+                      <input type="number" id="param-ttimin" data-param="ttimin" class="form-number-compact tabular" value="2.5" min="0.5" max="10.0" step="0.1">
+                    </div>
+                    <input type="range" id="range-ttimin" data-sync="param-ttimin" class="form-range" value="2.5" min="0.5" max="10.0" step="0.1" aria-label="Deslizador umbral TTI mínimo">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-rkill">Radio espoleta <span class="math-sym">R_kill</span> <span class="unit">(m)</span></label>
+                      <input type="number" id="param-rkill" data-param="rkill" class="form-number-compact tabular" value="12" min="2" max="50" step="1">
+                    </div>
+                    <input type="range" id="range-rkill" data-sync="param-rkill" class="form-range" value="12" min="2" max="50" step="1" aria-label="Deslizador radio espoleta">
+                  </div>
+
+                  <div class="param-row">
+                    <div class="param-label-row">
+                      <label for="param-interceptors">Inventario interceptores</label>
+                      <input type="number" id="param-interceptors" data-param="interceptors" class="form-number-compact tabular" value="24" min="1" max="100" step="1">
+                    </div>
+                    <input type="range" id="range-interceptors" data-sync="param-interceptors" class="form-range" value="24" min="1" max="100" step="1" aria-label="Deslizador inventario interceptores">
+                  </div>
+                </div>
+              </details>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-validation" role="tabpanel" aria-labelledby="tab-btn-validation" hidden>
+        <div class="module-layout">
+          <div class="panel-card module-toolbar">
+            <div class="module-toolbar-head">
+              <div>
+                <h2>Validación Determinística: RK4 vs Solución Analítica en Vacío</h2>
+                <p class="module-desc">Verificación numérica del tiro parabólico sin arrastre aerodinámico ni viento (<span class="math-sym">ρ = 0</span>) para múltiples pasos <span class="math-sym">Δt</span>.</p>
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-run-validation">Ejecutar Validación RK4</button>
+            </div>
+
+            <div class="inline-form-grid">
+              <div class="field-box">
+                <label for="val-v0">Velocidad inicial <span class="math-sym">v₀</span> (m/s)</label>
+                <input type="number" id="val-v0" class="form-number tabular" value="400" min="50" max="1500" step="10">
+              </div>
+              <div class="field-box">
+                <label for="val-angle">Ángulo de tiro <span class="math-sym">θ₀</span> (°)</label>
+                <input type="number" id="val-angle" class="form-number tabular" value="45" min="5" max="85" step="1">
+              </div>
+              <div class="field-box">
+                <label for="val-g">Gravedad <span class="math-sym">g</span> (m/s²)</label>
+                <input type="number" id="val-g" class="form-number tabular" value="9.80665" min="1" max="20" step="0.00005">
+              </div>
+              <div class="field-box">
+                <label for="val-z0">Altura inicial <span class="math-sym">z₀</span> (m)</label>
+                <input type="number" id="val-z0" class="form-number tabular" value="0" min="0" max="500" step="5">
+              </div>
+              <div class="field-box field-wide">
+                <label for="val-dts">Pasos <span class="math-sym">Δt</span> a evaluar (s, separados por coma)</label>
+                <input type="text" id="val-dts" class="form-number tabular" value="0.5, 0.1, 0.05, 0.01">
+              </div>
+            </div>
+
+            <div class="validation-summary-bar" id="val-summary">
+              <span class="summary-chip">Alcance analítico: <strong class="tabular" id="val-ana-range">—</strong></span>
+              <span class="summary-chip">Altura máxima analítica: <strong class="tabular" id="val-ana-height">—</strong></span>
+              <span class="summary-chip">Tiempo de vuelo: <strong class="tabular" id="val-ana-time">—</strong></span>
+              <span class="summary-chip">Orden observado RK4: <strong class="tabular text-ok" id="val-order">—</strong></span>
+            </div>
+          </div>
+
+          <div class="charts-grid-2">
+            <div class="panel-card chart-card">
+              <div class="card-header">
+                <h3>Comparación de Trayectoria (Analítica vs RK4)</h3>
+              </div>
+              <div class="chart-box">
+                <canvas id="validation-traj-canvas" aria-label="Gráfica comparativa de trayectorias analítica y RK4"></canvas>
+              </div>
+            </div>
+
+            <div class="panel-card chart-card">
+              <div class="card-header">
+                <h3>Convergencia Numérica: Error vs <span class="math-sym">Δt</span></h3>
+              </div>
+              <div class="chart-box">
+                <canvas id="validation-error-canvas" aria-label="Gráfica log-log de convergencia de error RK4"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h3>Tabla de Errores por Paso de Integración</h3>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="validation-table">
+                <thead>
+                  <tr>
+                    <th>Paso Δt (s)</th>
+                    <th>Iteraciones</th>
+                    <th>Alcance Numérico (m)</th>
+                    <th>Alcance Analítico (m)</th>
+                    <th>Error Absoluto (m)</th>
+                    <th>Error Máx. L∞ (m)</th>
+                    <th>Error Relativo (%)</th>
+                    <th>Cómputo (ms)</th>
+                  </tr>
+                </thead>
+                <tbody id="validation-tbody">
+                  <tr>
+                    <td colspan="8" class="empty-cell">Ejecute la validación para calcular los errores de integración RK4.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-montecarlo" role="tabpanel" aria-labelledby="tab-btn-montecarlo" hidden>
+        <div class="module-layout">
+          <div class="panel-card module-toolbar">
+            <div class="module-toolbar-head">
+              <div>
+                <h2>Experimento Monte Carlo y Análisis de Saturación</h2>
+                <p class="module-desc">Evaluación automática de escenarios <span class="math-sym">Nₐ ∈ {5, 10, 20}</span> en modo Determinístico y Estocástico con intervalos de confianza al 95%.</p>
+              </div>
+              <div class="toolbar-btn-group">
+                <button type="button" class="btn btn-primary" id="btn-run-mc">Ejecutar Experimento</button>
+                <button type="button" class="btn" id="btn-export-csv" disabled>Exportar CSV</button>
+              </div>
+            </div>
+
+            <div class="inline-form-grid">
+              <div class="field-box">
+                <label for="mc-runs">Número de corridas <span class="math-sym">N</span> (mín. 100)</label>
+                <input type="number" id="mc-runs" class="form-number tabular" value="100" min="100" max="5000" step="50">
+              </div>
+              <div class="field-box">
+                <label for="mc-seed">Semilla base <span class="math-sym">S₀</span></label>
+                <input type="number" id="mc-seed" class="form-number tabular" value="12345" min="1" max="2147483647" step="1">
+              </div>
+              <div class="field-box">
+                <label>Escenarios de saturación</label>
+                <div class="static-field tabular">Nₐ ∈ {5, 10, 20} × (Det. + Est.)</div>
+              </div>
+              <div class="field-box field-wide">
+                <label for="mc-progress">Progreso del lote experimental</label>
+                <div class="progress-wrap">
+                  <progress id="mc-progress" max="100" value="0"></progress>
+                  <span class="progress-text tabular" id="mc-progress-label">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h3>Resultados por Escenario (Media e IC 95%)</h3>
+              <span class="card-meta tabular" id="mc-total-summary">Sin ejecutar</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="mc-results-table">
+                <thead>
+                  <tr>
+                    <th>Escenario Nₐ</th>
+                    <th>Modo</th>
+                    <th>Corridas N</th>
+                    <th>Supervivencia (%) [IC 95% Wald / Wilson]</th>
+                    <th>Neutralizadas Media</th>
+                    <th>Impactos Medios</th>
+                    <th>Interceptores Gastados</th>
+                  </tr>
+                </thead>
+                <tbody id="mc-results-tbody">
+                  <tr>
+                    <td colspan="7" class="empty-cell">Configure N ≥ 100 y ejecute el experimento Monte Carlo.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="charts-grid-2">
+            <div class="panel-card chart-card">
+              <div class="card-header">
+                <h3>Gráfico de Supervivencia (IC 95%)</h3>
+              </div>
+              <div class="chart-box">
+                <canvas id="mc-survival-canvas" aria-label="Gráfico de probabilidad de supervivencia por escenario"></canvas>
+              </div>
+            </div>
+
+            <div class="panel-card chart-card">
+              <div class="card-header">
+                <h3>Análisis de Sensibilidad (Impacto en Supervivencia)</h3>
+              </div>
+              <div class="chart-box">
+                <canvas id="mc-sensitivity-canvas" aria-label="Gráfico de análisis de sensibilidad de parámetros"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h3>Análisis de Sensibilidad: Latencia Control de Fuego τ_fc (Nₐ = 15, 50 corridas/punto)</h3>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="mc-sensitivity-table">
+                <thead>
+                  <tr>
+                    <th>Escenario Nₐ</th>
+                    <th>Latencia τ_fc (s)</th>
+                    <th>Corridas</th>
+                    <th>Supervivencia (%) [IC 95% Wilson]</th>
+                    <th>Neutralizadas Media</th>
+                    <th>Interceptores Gastados</th>
+                  </tr>
+                </thead>
+                <tbody id="mc-sensitivity-tbody">
+                  <tr>
+                    <td colspan="6" class="empty-cell">El análisis de sensibilidad se generará automáticamente al completar el experimento.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
+
